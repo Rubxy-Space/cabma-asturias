@@ -741,10 +741,21 @@
 		t.needsUpdate = true;
 		return t;
 	}
+	/* madera de foto con acabado de barniz: la foto da el color y la veta; el mapa de normales y de rugosidad de la chapa
+	   de roble (a escala real) le da el poro y el brillo irregular que tiene la madera de verdad.
+	   rep: repeticion de esos mapas (UV en metros: [VETA, VETA]; UV 0-1 en una cara de w x h: [w * VETA, h * VETA]) */
+	function maderaFoto(tex, rep) {
+		var m = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.5, clearcoat: 0.55, clearcoatRoughness: 0.2, envMapIntensity: 0.75 });
+		var n = rep && textura('robleNormal', { color: false, rep: rep });
+		if (n) { m.normalMap = n; m.normalScale = new THREE.Vector2(0.32, 0.32); }
+		var r = rep && textura('robleRugosidad', { color: false, rep: rep });
+		if (r) m.roughnessMap = r;
+		return m;
+	}
 	function materialPanel(cfg, w, h, rel, liso) {
 		var img = cfg.especie && imagenes[FOTOS_MADERA[cfg.especie]], m;
 		if (liso) m = new THREE.MeshPhysicalMaterial({ color: cfg.colorPanel, roughness: cfg.tablero === 'chapa' ? 0.52 : 0.3, clearcoat: cfg.tablero === 'chapa' ? 0.12 : 0.45, clearcoatRoughness: 0.25, envMapIntensity: 0.7 });
-		else if (img) m = new THREE.MeshPhysicalMaterial({ map: texPanel(img, w, h), roughness: 0.62, clearcoat: 0.28, clearcoatRoughness: 0.34, envMapIntensity: 0.55 });
+		else if (img) m = maderaFoto(texPanel(img, w, h), rel ? null : (w ? [VETA, VETA] : null));
 		else m = madera(cfg.tono || [220, 170, 110]);
 		if (rel) {
 			m.normalMap = rel.normal; m.normalScale = new THREE.Vector2(1.35, 1.35);
@@ -798,7 +809,7 @@
 				return t;
 			};
 			var matFoto = function (girar, osc) {
-				var mm = new THREE.MeshPhysicalMaterial({ map: texMarco(girar), roughness: 0.62, clearcoat: 0.28, clearcoatRoughness: 0.34, envMapIntensity: 0.55 });
+				var mm = maderaFoto(texMarco(girar), [VETA, VETA]);
 				if (osc) mm.color.multiplyScalar(osc);
 				return mm;
 			};
@@ -807,7 +818,7 @@
 		var maderaCanto = liso ? lacadoCanto : madera(cfg.tono, { osc: 0.8 });
 		/* madera real elegida en el configurador: la foto entera de cabma.es (el panel interior «igual» es una caja con UV 0-1) */
 		var imgEsp = !liso && cfg.especie && imagenes[FOTOS_MADERA[cfg.especie]];
-		if (imgEsp) maderaHoja = new THREE.MeshPhysicalMaterial({ map: texPanel(imgEsp), roughness: 0.62, clearcoat: 0.28, clearcoatRoughness: 0.34, envMapIntensity: 0.55 });
+		if (imgEsp) maderaHoja = maderaFoto(texPanel(imgEsp), [W * VETA, H * VETA]);
 
 		var raiz = grupo();               // se refleja si la cerradura va a la izquierda
 		var grupoPuerta = grupo(); grupoPuerta.add(raiz);
@@ -1072,7 +1083,7 @@
 		var matInt = cfg.panelInt === 'chapa' || cfg.panelInt === 'igual' ? maderaHoja : M.lacado;
 		if (cfg.acabadoInt) {
 			var imgInt = cfg.acabadoInt.especie && imagenes[FOTOS_MADERA[cfg.acabadoInt.especie]];
-			if (imgInt) matInt = new THREE.MeshPhysicalMaterial({ map: texPanel(imgInt), roughness: 0.62, clearcoat: 0.28, clearcoatRoughness: 0.34, envMapIntensity: 0.55 });
+			if (imgInt) matInt = maderaFoto(texPanel(imgInt), [W * VETA, H * VETA]);
 			else if (cfg.acabadoInt.especie) matInt = madera(cfg.acabadoInt.tono);
 			else if (cfg.acabadoInt.color !== undefined) matInt = new THREE.MeshPhysicalMaterial({ color: cfg.acabadoInt.color, roughness: 0.3, clearcoat: 0.45, clearcoatRoughness: 0.25, envMapIntensity: 0.7 });
 		}

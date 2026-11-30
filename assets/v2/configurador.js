@@ -147,16 +147,20 @@
 	var vista = { az: 0.42, el: 0.08, objetivoAz: 0.42, objetivoEl: 0.08, abierta: 0, objetivoAbierta: 0 };
 	if (THREE && P3 && lienzo) {
 		try {
-			renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, preserveDrawingBuffer: true });
+			renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
 		} catch (err) { renderer = null; }
 	}
 	if (!renderer) {
 		raizCfg.classList.add('cfg-sin-3d');
 	} else {
-		renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+		/* calidad: mientras se gira, a la resolucion de la pantalla; quieta, se vuelve a pintar al doble (supermuestreo):
+		   bordes sin dientes de sierra y la veta de la madera mas nitida */
+		var PR_MOV = Math.min(window.devicePixelRatio || 1, 2), PR_QUIETA = Math.min((window.devicePixelRatio || 1) * 2, 3);
+		renderer.setPixelRatio(PR_MOV);
 		renderer.outputColorSpace = THREE.SRGBColorSpace;
 		/* tono fotografico: sin el, los lacados claros se queman a blanco y no se ven los fresados ni las rayas */
-		renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+		renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
+		var ANISO = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8;
 		renderer.shadowMap.enabled = true;
 		renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 		renderer.setClearColor(0xeee9e2, 1);
@@ -165,17 +169,20 @@
 		camara = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
 		P3.precargar().then(function () {
 			escena.environment = P3.entorno(renderer, 'blanco');
-			luces.hemi = new THREE.HemisphereLight(0xffffff, 0xd9d2c7, 0.95); escena.add(luces.hemi);
-			luces.clave = new THREE.DirectionalLight(0xfff6ec, 1.35);
-			luces.clave.castShadow = true; luces.clave.shadow.mapSize.set(2048, 2048);
-			var sc = luces.clave.shadow.camera; sc.left = -2.5; sc.right = 2.5; sc.top = 3; sc.bottom = -1; sc.near = 0.5; sc.far = 16;
-			luces.clave.shadow.bias = -0.0003; luces.clave.shadow.normalBias = 0.02;
+			/* luz de estudio: menos luz plana y una principal mas marcada, para que se lean el relieve, el brillo del barniz y las sombras */
+			luces.hemi = new THREE.HemisphereLight(0xffffff, 0xd9d2c7, 0.6); escena.add(luces.hemi);
+			luces.clave = new THREE.DirectionalLight(0xfff3e6, 1.9);
+			luces.clave.castShadow = true; luces.clave.shadow.mapSize.set(4096, 4096);
+			var sc = luces.clave.shadow.camera; sc.left = -2; sc.right = 2; sc.top = 2.8; sc.bottom = -0.6; sc.near = 0.5; sc.far = 14;
+			luces.clave.shadow.bias = -0.00025; luces.clave.shadow.normalBias = 0.015;
 			escena.add(luces.clave); escena.add(luces.clave.target);
-			luces.relleno = new THREE.DirectionalLight(0xffffff, 0.4); escena.add(luces.relleno);
+			luces.relleno = new THREE.DirectionalLight(0xe8f0ff, 0.45); escena.add(luces.relleno);
+			luces.contra = new THREE.DirectionalLight(0xffffff, 0.35); escena.add(luces.contra);   // luz de recorte: separa el canto de la pared
 			/* suelo */
 			var tb = P3.texBaldosa(); tb.wrapS = tb.wrapT = THREE.RepeatWrapping; tb.repeat.set(6, 6);
 			var suelo = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshStandardMaterial({ map: tb, color: 0xf2eee8, roughness: 0.55, envMapIntensity: 0.4 }));
 			suelo.rotation.x = -Math.PI / 2; suelo.receiveShadow = true; escena.add(suelo);
+			tb.anisotropy = ANISO;
 			montar();
 			raizCfg.classList.add('cfg-listo');
 			medir();
@@ -183,6 +190,7 @@
 		});
 	}
 
+	var texContacto = null;
 	function hacerPared(WT, HT) {
 		/* pared de yeso con el hueco de la puerta (se ve por las dos caras) */
 		var ancho = 6, alto = 3.2, s = new THREE.Shape();
@@ -205,6 +213,23 @@
 			});
 		});
 		var gr = new THREE.Group(); gr.add(mesh, rod);
+		/* sombra de contacto en el suelo, a los dos lados del hueco (oclusion que no da el mapa de sombras) */
+		if (!texContacto) {
+			var cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+			var g2 = cv.getContext('2d'), gg = g2.createLinearGradient(0, 0, 0, 64);
+			gg.addColorStop(0, 'rgba(0,0,0,0.55)'); gg.addColorStop(0.35, 'rgba(0,0,0,0.18)'); gg.addColorStop(1, 'rgba(0,0,0,0)');
+			g2.fillStyle = gg; g2.fillRect(0, 0, 256, 64);
+			var gl = g2.createLinearGradient(0, 0, 256, 0);   // se desvanece hacia los lados
+			gl.addColorStop(0, 'rgba(255,255,255,1)'); gl.addColorStop(0.12, 'rgba(255,255,255,0)'); gl.addColorStop(0.88, 'rgba(255,255,255,0)'); gl.addColorStop(1, 'rgba(255,255,255,1)');
+			g2.globalCompositeOperation = 'destination-out'; g2.fillStyle = gl; g2.fillRect(0, 0, 256, 64);
+			texContacto = new THREE.CanvasTexture(cv);
+		}
+		[1, -1].forEach(function (lado) {
+			var sp = new THREE.Mesh(new THREE.PlaneGeometry(WT + 0.5, 0.22), new THREE.MeshBasicMaterial({ map: texContacto, transparent: true, depthWrite: false, opacity: 0.5 }));
+			sp.rotation.x = -Math.PI / 2; if (lado < 0) sp.rotation.z = Math.PI;
+			sp.position.set(0, 0.0015, lado > 0 ? 0.12 : -0.245);
+			gr.add(sp);
+		});
 		return gr;
 	}
 
@@ -215,6 +240,13 @@
 		puerta = P3.crearPuerta({ modelo: estado.modelo, patillas: false, ajustes: ajustes() });
 		if (puerta.verPorDentro) puerta.verPorDentro(false);
 		escena.add(puerta.grupo);
+		/* filtrado anisotropico al maximo de la tarjeta: la veta no se emborrona al ver la puerta de lado */
+		puerta.grupo.traverse(function (o) {
+			if (!o.material) return;
+			(Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+				['map', 'normalMap', 'roughnessMap', 'aoMap'].forEach(function (k) { if (mt[k] && mt[k].anisotropy < ANISO) { mt[k].anisotropy = ANISO; mt[k].needsUpdate = true; } });
+			});
+		});
 		pared = hacerPared(puerta.medidas.WT, puerta.medidas.HT);
 		escena.add(pared);
 		if (puerta.hoja) puerta.hoja.rotation.y = vista.abierta * 1.35;
@@ -230,7 +262,7 @@
 		camara.aspect = w / h; camara.updateProjectionMatrix();
 		pedirPintado();
 	}
-	var sucio = true, visible = true;
+	var sucio = true, visible = true, fina = false, ultMov = 0;
 	function pedirPintado() { sucio = true; }
 	if ('IntersectionObserver' in window && lienzo) new IntersectionObserver(function (e) { visible = e[0].isIntersecting; if (visible) pedirPintado(); }).observe(lienzo);
 	function bucle() { paso(); requestAnimationFrame(bucle); }
@@ -243,9 +275,17 @@
 			var o = vista['objetivo' + k.charAt(0).toUpperCase() + k.slice(1)], d = o - vista[k];
 			if (Math.abs(d) > 0.0005) { vista[k] += d * 0.14; anim = true; } else vista[k] = o;
 		});
-		if (!sucio && !anim) return;
+		if (!sucio && !anim) {
+			/* quieta: un ultimo fotograma al doble de resolucion */
+			if (!fina && !arr && visible && renderer.getPixelRatio() !== PR_QUIETA && performance.now() - ultMov > 160) {
+				fina = true; renderer.setPixelRatio(PR_QUIETA); renderer.setSize(ultW, ultH, false); renderer.render(escena, camara);
+			}
+			return;
+		}
 		if (!visible && !anim) return;
 		sucio = false;
+		ultMov = performance.now();
+		if (fina || renderer.getPixelRatio() !== PR_MOV) { fina = false; renderer.setPixelRatio(PR_MOV); renderer.setSize(ultW, ultH, false); }
 		if (puerta.hoja) puerta.hoja.rotation.y = vista.abierta * 1.35;
 		var HT = puerta.medidas.HT, d = (HT * 0.62) / Math.tan(THREE.MathUtils.degToRad(15)) / Math.min(1, camara.aspect / 0.62);
 		var ct = new THREE.Vector3(0, HT * 0.5, 0);
@@ -255,6 +295,7 @@
 		luces.clave.position.set(camara.position.x * 0.5 - 1.6 * lado, 3.4, camara.position.z * 0.6 + 0.5 * lado);
 		luces.clave.target.position.set(0, 1, 0);
 		luces.relleno.position.set(-camara.position.x, 2, camara.position.z);
+		luces.contra.position.set(-camara.position.x * 0.8 + 2.2 * lado, 2.6, -camara.position.z * 0.9);
 		renderer.render(escena, camara);
 	}
 	window.__cfg = { estado: estado, paso: function () { sucio = true; paso(); }, vista: vista, montar: montar };
@@ -415,6 +456,7 @@
 	if (bImg) bImg.addEventListener('click', function () {
 		if (!renderer || !puerta) return;
 		sucio = true; paso();
+		renderer.setPixelRatio(PR_QUIETA); renderer.setSize(ultW, ultH, false); renderer.render(escena, camara); fina = true;   // la imagen, a la maxima calidad
 		var a = document.createElement('a');
 		a.download = 'mi-puerta-cabma-' + estado.modelo + '.png';
 		a.href = lienzo.toDataURL('image/png');
