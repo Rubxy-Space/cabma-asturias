@@ -788,6 +788,21 @@
 			/* marco forrado de vinilo liso (inox, antracita, blanco o negro) */
 			maderaV = new THREE.MeshPhysicalMaterial({ color: cfg.marcoLiso, roughness: cfg.marcoMetal ? 0.34 : 0.5, metalness: cfg.marcoMetal ? 0.55 : 0.04, clearcoat: 0.15, envMapIntensity: 0.8 });
 			maderaH = maderaV; maderaVc = maderaV.clone(); maderaVc.color.multiplyScalar(0.86);
+		} else if (cfg.especieMarco && imagenes[FOTOS_MADERA[cfg.especieMarco]]) {
+			/* marco de madera elegido en el configurador: la misma foto que el panel, para que casen */
+			var imgM = imagenes[FOTOS_MADERA[cfg.especieMarco]];
+			var texMarco = function (girar) {
+				var t = texPanel(imgM);
+				t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
+				if (girar) { t.rotation = Math.PI / 2; t.repeat.set(1 / 2.05, 1 / 0.9); } else t.repeat.set(1 / 0.9, 1 / 2.05);   // la foto es un panel de 0,9 x 2,05 m; las caras del marco llevan UV en metros
+				return t;
+			};
+			var matFoto = function (girar, osc) {
+				var mm = new THREE.MeshPhysicalMaterial({ map: texMarco(girar), roughness: 0.62, clearcoat: 0.28, clearcoatRoughness: 0.34, envMapIntensity: 0.55 });
+				if (osc) mm.color.multiplyScalar(osc);
+				return mm;
+			};
+			maderaV = matFoto(false); maderaH = matFoto(true); maderaVc = matFoto(false, 0.82);
 		}
 		var maderaCanto = liso ? lacadoCanto : madera(cfg.tono, { osc: 0.8 });
 		/* madera real elegida en el configurador: la foto entera de cabma.es (el panel interior «igual» es una caja con UV 0-1) */

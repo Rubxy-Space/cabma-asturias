@@ -20,10 +20,10 @@
 		haya: { nombre: 'Haya', tono: MEDIAS.panelHaya || [226, 178, 128] },
 		nogal: { nombre: 'Nogal', tono: MEDIAS.panelNogal || [87, 60, 47] }
 	};
-	/* el marco forrado de vinilo conserva sus tonos */
+	/* el marco de madera usa la misma foto y el mismo tono que el panel, para que hoja y marco casen */
 	var MARCOS = {
-		sapelly: { nombre: 'Sapelly', tono: [196, 120, 74] }, roble: { nombre: 'Roble', tono: [206, 152, 92] },
-		haya: { nombre: 'Haya', tono: [232, 184, 134] }, nogal: { nombre: 'Nogal', tono: [126, 83, 54] },
+		sapelly: { nombre: 'Sapelly', tono: MADERAS.sapelly.tono, especie: 'sapelly' }, roble: { nombre: 'Roble', tono: MADERAS.roble.tono, especie: 'roble' },
+		haya: { nombre: 'Haya', tono: MADERAS.haya.tono, especie: 'haya' }, nogal: { nombre: 'Nogal', tono: MADERAS.nogal.tono, especie: 'nogal' },
 		inox: { nombre: 'Gris inox', liso: 0xb9bcbf, metal: true }, antracita: { nombre: 'Gris antracita', liso: 0x383e42 },
 		blanco: { nombre: 'Blanco', liso: 0xf1f0ec }, negro: { nombre: 'Negro', liso: 0x18191a }
 	};
@@ -91,7 +91,7 @@
 		}
 		if (f === 'thor' && estado.marco !== 'serie') {
 			var mc = MARCOS[estado.marco];
-			if (mc.tono) { a.tonoMarco = mc.tono; a.marcoLiso = null; } else { a.marcoLiso = mc.liso; a.marcoMetal = !!mc.metal; }
+			if (mc.tono) { a.tonoMarco = mc.tono; a.especieMarco = mc.especie; a.marcoLiso = null; } else { a.marcoLiso = mc.liso; a.marcoMetal = !!mc.metal; }
 		}
 		if (f === 'thor' && m.perfil && estado.perfil !== 'serie') a.perfil = Object.assign({}, m.perfil, { acabado: estado.perfil });
 		if (estado.herrajes !== 'serie') {
