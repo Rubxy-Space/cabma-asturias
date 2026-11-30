@@ -155,7 +155,8 @@
 	function precargar() {
 		var T = window.CABMA_TEX || {};
 		var lista = [];
-		['robleColor', 'robleNormal', 'robleRugosidad', 'logo', 'yesoColor', 'yesoNormal', 'marmolColor', 'marmolNormal', 'marmolRugosidad', 'roble'].forEach(function (k) { if (T[k] && !imagenes[k]) lista.push(cargar(k, T[k])); });
+		['robleColor', 'robleNormal', 'robleRugosidad', 'logo', 'yesoColor', 'yesoNormal', 'marmolColor', 'marmolNormal', 'marmolRugosidad', 'roble',
+			'panelRoble', 'panelSapelly', 'panelNogal', 'panelHaya'].forEach(function (k) { if (T[k] && !imagenes[k]) lista.push(cargar(k, T[k])); });
 		if (document.fonts && document.fonts.load) lista.push(document.fonts.load('800 80px "Archivo"').catch(function () {}));
 		return Promise.all(lista);
 	}
@@ -566,6 +567,193 @@
 		return g;
 	}
 
+	/* ---------- paneles de «Diseña tu puerta»: los modelos de la página Paneles de cabma.es con relieve real.
+	   Cada diseño es un mapa de alturas a 1,25 mm por píxel, con los perfiles medidos en las fotos: fresados y rayas
+	   hacia dentro, molduras hacia fuera. De él salen un mapa de normales y otro de oclusión, y la luz de la escena
+	   dibuja los biseles, el fondo de las rayas y la sombra de las molduras.
+	   Posiciones en fracciones del panel (u desde la izquierda, v desde arriba), medidas en las fotos de 500 x 800 px. */
+	var PX_M = 800;
+	var PERFILES = {   /* [distancia hacia dentro desde el borde (m), altura (m)] */
+		/* lacado pantografiado: pared casi vertical por fuera, fondo plano y bisel largo que sube al campo */
+		fresado: [[0, 0], [0.0012, -0.0015], [0.0028, -0.0068], [0.0045, -0.008], [0.0085, -0.008], [0.034, -0.0016], [0.0375, -0.0007], [0.042, -0.0007]],
+		/* dos cuadros de roble: canal rebajado con el canto exterior achaflanado */
+		rebaje: [[0, 0], [0.0022, -0.002], [0.0036, -0.0062], [0.0115, -0.0062], [0.013, -0.003], [0.0145, -0.0007], [0.0155, 0]],
+		/* moldura del sapelly: media caña alta por fuera, garganta y junquillo por dentro */
+		moldura: [[0, 0], [0.0012, 0.003], [0.0035, 0.0068], [0.0075, 0.0088], [0.0115, 0.0088], [0.0155, 0.0066], [0.0195, 0.0042], [0.0235, 0.0052], [0.0272, 0.0056], [0.031, 0.0041], [0.0365, 0.0014], [0.041, 0]],
+		molduraFina: [[0, 0], [0.001, 0.0024], [0.0038, 0.0048], [0.0078, 0.0048], [0.0115, 0.0029], [0.0148, 0.0034], [0.0182, 0.0021], [0.0222, 0]]
+	};
+	var RAYA = { ancho: 0.008, fondo: 0.0038 };
+	/* modelo especial: 13 rayas en diagonal; v de cada una en u = 0,074 y en u = 0,930 */
+	var ESPECIAL = [[0.1033, 0.076], [0.1398, 0.1109], [0.193, 0.2249], [0.2568, 0.2888], [0.3693, 0.3404], [0.4225, 0.4544], [0.4954, 0.4954],
+		[0.5684, 0.5365], [0.6216, 0.6489], [0.734, 0.7006], [0.7979, 0.766], [0.8526, 0.8799], [0.8875, 0.9149]];
+	var DISENOS_PANEL = {
+		/* vinilo 4 rayas (roble y blanco): rayas de canto a canto que parten el panel en quintos */
+		rayas4: function (d) { [0.2, 0.4, 0.6, 0.8].forEach(function (v) { d.raya(-0.05, v, 1.05, v); }); },
+		/* vinilo nogal: 4 rayas verticales, también en quintos */
+		verticales4: function (d) { [0.2, 0.4, 0.6, 0.8].forEach(function (u) { d.raya(u, -0.05, u, 1.05); }); },
+		/* DM pantografiado modelo especial: rayas en diagonal que paran a 3 cm de los cantos */
+		especial: function (d) {
+			ESPECIAL.forEach(function (r) {
+				var a = (r[1] - r[0]) / (0.93 - 0.074);
+				d.raya(0.03, r[0] + a * (0.03 - 0.074), 0.97, r[0] + a * (0.97 - 0.074), true);
+			});
+		},
+		/* lacado blanco pantografiado: dos cuadros, el de arriba recto o con arco */
+		fresado2: function (d) { d.marco(d.rect(0.17, 0.07, 0.83, 0.568), 'fresado'); d.marco(d.rect(0.17, 0.665, 0.83, 0.906), 'fresado'); },
+		fresado2arco: function (d) { d.marco(d.arco(0.163, 0.103, 0.837, 0.568, 0.065), 'fresado'); d.marco(d.rect(0.163, 0.635, 0.837, 0.892), 'fresado'); },
+		/* roble dos cuadros */
+		rebaje2: function (d) { d.marco(d.rect(0.16, 0.068, 0.84, 0.565), 'rebaje'); d.marco(d.rect(0.16, 0.635, 0.84, 0.88), 'rebaje'); },
+		/* sapelly: dos cuadros con moldura y moldura interior */
+		moldura2: function (d) {
+			[[0.053, 0.564, 0.097, 0.515], [0.631, 0.888, 0.676, 0.836]].forEach(function (c) {
+				d.marco(d.rect(0.142, c[0], 0.858, c[1]), 'moldura');
+				d.marco(d.rect(0.266, c[2], 0.734, c[3]), 'molduraFina');
+			});
+		},
+		/* iDOM: dos fresados verticales y, entre ellos, los horizontales */
+		idom: function (d, op) {
+			var m = 0.015 / d.h;
+			op.v.forEach(function (u) { d.raya(u, m, u, 1 - m, true, 0.006, 0.0028); });
+			for (var k = 1; k <= op.h; k++) { var v = k / (op.h + 1); d.raya(op.v[0], v, op.v[1], v, false, 0.006, 0.0028); }
+		}
+	};
+	var DISENOS_VIEJOS = { cuadros1: 'rebaje2', cuadros2: 'rebaje2', cuadros4: 'moldura2', rayas: 'rayas4', verticales: 'verticales4' };
+	function perfilAlt(p, d) {
+		if (d <= 0) return p[0][1];
+		for (var i = 1; i < p.length; i++) if (d <= p[i][0]) { var t = (d - p[i - 1][0]) / (p[i][0] - p[i - 1][0]); return p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t; }
+		return p[p.length - 1][1];
+	}
+	function distSeg(px, py, a, b) {
+		var dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
+		var t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l2));
+		var ex = px - a[0] - t * dx, ey = py - a[1] - t * dy;
+		return Math.sqrt(ex * ex + ey * ey);
+	}
+	function desenfocar(src, W, H, r, pasadas) {
+		/* desenfoque de caja separable con sumas corridas */
+		var a = new Float32Array(src), b = new Float32Array(src.length), n = 2 * r + 1, x, y;
+		for (var p = 0; p < (pasadas || 1); p++) {
+			for (y = 0; y < H; y++) {
+				var o = y * W, s = 0;
+				for (x = -r; x <= r; x++) s += a[o + Math.min(W - 1, Math.max(0, x))];
+				for (x = 0; x < W; x++) { b[o + x] = s / n; s += a[o + Math.min(W - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; }
+			}
+			for (x = 0; x < W; x++) {
+				var s2 = 0;
+				for (y = -r; y <= r; y++) s2 += b[Math.min(H - 1, Math.max(0, y)) * W + x];
+				for (y = 0; y < H; y++) { a[y * W + x] = s2 / n; s2 += b[Math.min(H - 1, y + r + 1) * W + x] - b[Math.max(0, y - r) * W + x]; }
+			}
+		}
+		return a;
+	}
+	var relieves = {};
+	function relieve(tipo, w, h, op) {
+		var dis = DISENOS_PANEL[DISENOS_VIEJOS[tipo] || tipo];
+		if (!dis) return null;
+		var clave = tipo + ':' + Math.round(w * 1000) + 'x' + Math.round(h * 1000) + (op ? ':' + JSON.stringify(op) : '');
+		if (relieves[clave]) return relieves[clave];
+		var W = Math.max(8, Math.round(w * PX_M)), H = Math.max(8, Math.round(h * PX_M));
+		var alt = new Float32Array(W * H), marcos = [], rayas = [];
+		var d = {
+			w: w, h: h,
+			rect: function (u0, v0, u1, v1) { return [[u0 * W, v0 * H], [u1 * W, v0 * H], [u1 * W, v1 * H], [u0 * W, v1 * H]]; },
+			arco: function (u0, vH, u1, vB, vA) {
+				/* lados rectos y arco de capilla: sube desde los hombros en curva suave hasta el centro */
+				var p = [[u0 * W, vB * H], [u0 * W, vH * H]];
+				for (var i = 1; i < 48; i++) { var t = i / 48; p.push([(u0 + (u1 - u0) * t) * W, (vH - (vH - vA) * (1 - Math.cos(2 * Math.PI * t)) / 2) * H]); }
+				p.push([u1 * W, vH * H], [u1 * W, vB * H]);
+				return p;
+			},
+			marco: function (pol, perfil) { marcos.push({ pol: pol, perfil: PERFILES[perfil] }); },
+			raya: function (u0, v0, u1, v1, redondo, ancho, fondo) {
+				rayas.push({ a: [u0 * W, v0 * H], b: [u1 * W, v1 * H], redondo: !!redondo, r: (ancho || RAYA.ancho) * PX_M / 2, fondo: fondo || RAYA.fondo });
+			}
+		};
+		dis(d, op || {});
+		/* marcos: cada pixel de dentro toma la altura del perfil segun su distancia al borde (los de dentro pisan a los de fuera) */
+		marcos.forEach(function (m) {
+			var pol = m.pol, n = pol.length, esRect = n === 4;
+			var x0 = W, y0 = H, x1 = 0, y1 = 0;
+			pol.forEach(function (p) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); });
+			x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(W - 1, Math.ceil(x1)); y1 = Math.min(H - 1, Math.ceil(y1));
+			for (var y = y0; y <= y1; y++) {
+				var py = y + 0.5, xs = [];
+				for (var i = 0; i < n; i++) {
+					var a = pol[i], b = pol[(i + 1) % n];
+					if ((a[1] <= py && b[1] > py) || (b[1] <= py && a[1] > py)) xs.push(a[0] + (py - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
+				}
+				xs.sort(function (p, q) { return p - q; });
+				for (var k = 0; k + 1 < xs.length; k += 2) {
+					for (var x = Math.max(x0, Math.ceil(xs[k] - 0.5)); x <= Math.min(x1, Math.floor(xs[k + 1] - 0.5)); x++) {
+						var px = x + 0.5, dist;
+						if (esRect) dist = Math.min(px - pol[0][0], pol[1][0] - px, py - pol[0][1], pol[2][1] - py);
+						else { dist = Infinity; for (var j = 0; j < n; j++) { var dd = distSeg(px, py, pol[j], pol[(j + 1) % n]); if (dd < dist) dist = dd; } }
+						alt[y * W + x] = perfilAlt(m.perfil, dist / PX_M);
+					}
+				}
+			}
+		});
+		/* rayas: canal en V con el fondo algo redondeado; si se cruzan, manda la mas honda */
+		rayas.forEach(function (r) {
+			var ax = r.a[0], ay = r.a[1], bx = r.b[0], by = r.b[1], R = r.r, dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+			var x0 = Math.max(0, Math.floor(Math.min(ax, bx) - R)), x1 = Math.min(W - 1, Math.ceil(Math.max(ax, bx) + R));
+			var y0 = Math.max(0, Math.floor(Math.min(ay, by) - R)), y1 = Math.min(H - 1, Math.ceil(Math.max(ay, by) + R));
+			for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
+				var px = x + 0.5, py = y + 0.5, t = ((px - ax) * dx + (py - ay) * dy) / L2;
+				if (!r.redondo && (t < 0 || t > 1)) continue;
+				t = Math.max(0, Math.min(1, t));
+				var ex = px - ax - t * dx, ey = py - ay - t * dy, q = Math.sqrt(ex * ex + ey * ey) / R;
+				if (q >= 1) continue;
+				var hg = -r.fondo * Math.pow(1 - q, 1.4), i = y * W + x;
+				if (hg < alt[i]) alt[i] = hg;
+			}
+		});
+		/* normales (espacio tangente, y hacia arriba) y oclusion (lo que queda por debajo de su entorno) */
+		var lis = desenfocar(alt, W, H, 1), med = desenfocar(lis, W, H, 7, 2);
+		var cn = document.createElement('canvas'), ca = document.createElement('canvas');
+		cn.width = ca.width = W; cn.height = ca.height = H;
+		var gn = cn.getContext('2d'), ga = ca.getContext('2d'), dn = gn.createImageData(W, H), da = ga.createImageData(W, H), k2 = PX_M / 2;
+		for (var y = 0; y < H; y++) {
+			var ym = y > 0 ? y - 1 : y, yp = y < H - 1 ? y + 1 : y;
+			for (var x = 0; x < W; x++) {
+				var xm = x > 0 ? x - 1 : x, xp = x < W - 1 ? x + 1 : x;
+				var nx = -(lis[y * W + xp] - lis[y * W + xm]) * k2, ny = (lis[yp * W + x] - lis[ym * W + x]) * k2, l = Math.sqrt(nx * nx + ny * ny + 1);
+				var o = (y * W + x) * 4;
+				dn.data[o] = (nx / l * 0.5 + 0.5) * 255; dn.data[o + 1] = (ny / l * 0.5 + 0.5) * 255; dn.data[o + 2] = (1 / l * 0.5 + 0.5) * 255; dn.data[o + 3] = 255;
+				var oc = med[y * W + x] - lis[y * W + x], v = 1 - Math.min(0.55, Math.max(0, oc) * 170);
+				da.data[o] = da.data[o + 1] = da.data[o + 2] = v * 255; da.data[o + 3] = 255;
+			}
+		}
+		gn.putImageData(dn, 0, 0); ga.putImageData(da, 0, 0);
+		var tn = new THREE.CanvasTexture(cn), ta = new THREE.CanvasTexture(ca);
+		[tn, ta].forEach(function (t) {
+			t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 8;
+			t.repeat.set(1 / w, 1 / h); t.offset.set(0.5, 0.5);   /* las caras de cajaR llevan UV en metros, centradas */
+		});
+		return (relieves[clave] = { normal: tn, ao: ta });
+	}
+	/* madera real del panel (fotos de cabma.es en tex-paneles.js) */
+	var FOTOS_MADERA = { roble: 'panelRoble', sapelly: 'panelSapelly', nogal: 'panelNogal', haya: 'panelHaya' };
+	function texPanel(img, w, h) {
+		var t = new THREE.Texture(img);
+		t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 12;
+		if (w) { t.repeat.set(1 / w, 1 / h); t.offset.set(0.5, 0.5); }
+		t.needsUpdate = true;
+		return t;
+	}
+	function materialPanel(cfg, w, h, rel, liso) {
+		var img = cfg.especie && imagenes[FOTOS_MADERA[cfg.especie]], m;
+		if (liso) m = new THREE.MeshPhysicalMaterial({ color: cfg.colorPanel, roughness: cfg.tablero === 'chapa' ? 0.52 : 0.3, clearcoat: cfg.tablero === 'chapa' ? 0.12 : 0.45, clearcoatRoughness: 0.25, envMapIntensity: 0.7 });
+		else if (img) m = new THREE.MeshPhysicalMaterial({ map: texPanel(img, w, h), roughness: 0.62, clearcoat: 0.28, clearcoatRoughness: 0.34, envMapIntensity: 0.55 });
+		else m = madera(cfg.tono || [220, 170, 110]);
+		if (rel) {
+			m.normalMap = rel.normal; m.normalScale = new THREE.Vector2(1.35, 1.35);
+			m.aoMap = rel.ao; m.aoMapIntensity = 1;
+			if (m.clearcoat) m.clearcoatNormalMap = rel.normal;
+		}
+		return m;
+	}
+
 	/* ---------- puerta completa */
 	function crearPuerta(op) {
 		op = op || {};
@@ -602,6 +790,9 @@
 			maderaH = maderaV; maderaVc = maderaV.clone(); maderaVc.color.multiplyScalar(0.86);
 		}
 		var maderaCanto = liso ? lacadoCanto : madera(cfg.tono, { osc: 0.8 });
+		/* madera real elegida en el configurador: la foto entera de cabma.es (el panel interior «igual» es una caja con UV 0-1) */
+		var imgEsp = !liso && cfg.especie && imagenes[FOTOS_MADERA[cfg.especie]];
+		if (imgEsp) maderaHoja = new THREE.MeshPhysicalMaterial({ map: texPanel(imgEsp), roughness: 0.62, clearcoat: 0.28, clearcoatRoughness: 0.34, envMapIntensity: 0.55 });
 
 		var raiz = grupo();               // se refleja si la cerradura va a la izquierda
 		var grupoPuerta = grupo(); grupoPuerta.add(raiz);
@@ -721,7 +912,7 @@
 		var fx = function (f) { return -VIS_W / 2 + f * VIS_W; };   // fraccion del ancho visto -> x local
 		if (cfg.tablero === 'moldura') {
 			/* Premium: campo de roble con canto de roble alrededor */
-			var campo = cajaR(pw - 0.044, ph - 0.044, eT, 0.0012, [maderaHoja, maderaCanto]);
+			var campo = cajaR(pw - 0.044, ph - 0.044, eT, 0.0012, [imgEsp ? materialPanel(cfg, pw - 0.044, ph - 0.044, null, false) : maderaHoja, maderaCanto]);
 			campo.position.set(0, 0, 0); tab.add(campo);
 			var sombraM = new THREE.MeshStandardMaterial({ color: liso ? 0xa9a9a7 : 0x6b4423, roughness: 0.8 });
 			[-1, 1].forEach(function (s0) {
@@ -737,55 +928,11 @@
 				hh.position.set(-pw / 2, s * (ph / 2 - 0.011) - 0.011 - 0.0025, eT / 2 - 0.004); hh.castShadow = true; tab.add(hh);
 			});
 		} else {
-			var t0 = cajaR(pw, ph, eT, cfg.tablero === 'chapa' ? 0.0008 : 0.0015, [maderaHoja, maderaCanto]);
+			/* liso, rayas, fresados y molduras de la página Paneles: el relieve va en el mapa de normales del propio tablero */
+			var rel = cfg.fresado ? relieve('idom', pw, ph, cfg.fresado) : relieve(cfg.tablero, pw, ph);
+			var cara = rel || imgEsp ? materialPanel(cfg, pw, ph, rel, liso) : maderaHoja;
+			var t0 = cajaR(pw, ph, eT, cfg.tablero === 'chapa' ? 0.0008 : 0.0015, [cara, maderaCanto]);
 			tab.add(t0);
-			if (cfg.fresado) {
-				/* iDOM: dos fresados verticales y fresados horizontales entre ellos, como en la foto */
-				var surco = madera(cfg.tono, { osc: 0.42 });
-				var xs = cfg.fresado.v.map(function (f) { return -pw / 2 + f * pw; });
-				xs.forEach(function (x) { var sv = caja(0.0045, ph - 0.03, 0.002, surco); sv.position.set(x, 0, eT / 2 + 0.0002); tab.add(sv); });
-				for (var k = 1; k <= cfg.fresado.h; k++) {
-					var yy = -ph / 2 + k * ph / (cfg.fresado.h + 1);
-					var sh = caja(xs[1] - xs[0], 0.0045, 0.002, surco); sh.position.set((xs[0] + xs[1]) / 2, yy, eT / 2 + 0.0002); tab.add(sh);
-				}
-			}
-		}
-		if (['cuadros1', 'cuadros2', 'cuadros4', 'rayas', 'verticales'].indexOf(cfg.tablero) >= 0) disenoPanel(cfg.tablero);
-		function disenoPanel(tipo) {
-			/* configurador: molduras en cuadro o fresados (rayas). La cerradura queda a la derecha (x > 0) */
-			var surcoM;
-			if (liso) { surcoM = maderaHoja.clone(); surcoM.color = maderaHoja.color.clone().multiplyScalar(0.42); surcoM.clearcoat = 0; surcoM.roughness = 0.8; }
-			else surcoM = madera(cfg.tono, { osc: 0.42 });
-			function surco(x, y, w, h) { var m0 = caja(w, h, 0.002, surcoM); m0.position.set(x, y, eT / 2 + 0.0002); tab.add(m0); }
-			if (tipo === 'rayas') {
-				var n = cfg.rayas || 4;
-				for (var i = 1; i <= n; i++) surco(0, -ph / 2 + i * ph / (n + 1), pw - 0.09, 0.0065);
-				return;
-			}
-			if (tipo === 'verticales') {
-				for (var v0 = 1; v0 <= 4; v0++) surco(-pw / 2 + v0 * pw / 5, 0, 0.0065, ph - 0.09);
-				return;
-			}
-			var mV = liso ? maderaHoja : madera(cfg.tono, { osc: 0.88 });
-			var mH = liso ? maderaHoja : madera(cfg.tono, { rot: Math.PI / 2, osc: 0.88 });
-			var sombra = new THREE.MeshStandardMaterial({ color: liso ? 0x9d9d9b : 0x5e3c1f, roughness: 0.85 });
-			var a = 0.018, opE = { depth: 0.005, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2 };
-			function cuadro(x0, y0, w, h) {
-				[[x0, y0, a, h, mV], [x0 + w - a, y0, a, h, mV], [x0, y0, w, a, mH], [x0, y0 + h - a, w, a, mH]].forEach(function (q) {
-					var m0 = new THREE.Mesh(new THREE.ExtrudeGeometry(rect(q[2], q[3]), opE), q[4]);
-					m0.position.set(q[0], q[1], eT / 2 - 0.003); m0.castShadow = true; tab.add(m0);
-				});
-				var l1 = caja(w - 2 * a, 0.002, 0.0015, sombra); l1.position.set(x0 + w / 2, y0 + h - a - 0.001, eT / 2 + 0.0004); tab.add(l1);
-				var l2 = caja(0.002, h - 2 * a, 0.0015, sombra); l2.position.set(x0 + a + 0.001, y0 + h / 2, eT / 2 + 0.0004); tab.add(l2);
-			}
-			var mx0 = -pw / 2 + 0.085, mx1 = pw / 2 - 0.15, my0 = -ph / 2 + 0.1, my1 = ph / 2 - 0.1, hueco = 0.07;
-			var ancho = mx1 - mx0, alto = my1 - my0;
-			if (tipo === 'cuadros1') cuadro(mx0, my0, ancho, alto);
-			if (tipo === 'cuadros2') { var h2 = (alto - hueco) / 2; cuadro(mx0, my0, ancho, h2); cuadro(mx0, my0 + h2 + hueco, ancho, h2); }
-			if (tipo === 'cuadros4') {
-				var w4 = (ancho - hueco) / 2, h4 = (alto - hueco) / 2;
-				[0, 1].forEach(function (cI) { [0, 1].forEach(function (fI) { cuadro(mx0 + cI * (w4 + hueco), my0 + fI * (h4 + hueco), w4, h4); }); });
-			}
 		}
 		if (cfg.rejillas) tab.add(rejillas(cfg.rejillas, pw, ph, eT / 2 + 0.0004));
 		tab.position.set(0, Y(0.006 + VIS_H / 2), 0);

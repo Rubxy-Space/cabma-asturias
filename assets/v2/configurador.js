@@ -12,19 +12,29 @@
 
 	/* ---------- opciones (las de las fichas de CABMA) */
 	var THOR = ['thor-20-plus', 'thor-20', 'idom', 'eco-thor'], PREMIUM = ['premium-5c', 'premium-4c', 'premium-3c'];
+	/* maderas del panel: las fotos de cabma.es (tex-paneles.js); el tono es su color medio y va a los cantos */
+	var MEDIAS = window.CABMA_TEX_MEDIAS || {};
 	var MADERAS = {
-		roble: { nombre: 'Roble', tono: [206, 152, 92] },
-		sapelly: { nombre: 'Sapelly', tono: [196, 120, 74] },
-		haya: { nombre: 'Haya', tono: [232, 184, 134] },
-		nogal: { nombre: 'Nogal', tono: [126, 83, 54] }
+		roble: { nombre: 'Roble', tono: MEDIAS.panelRoble || [203, 149, 86] },
+		sapelly: { nombre: 'Sapelly', tono: MEDIAS.panelSapelly || [126, 61, 28] },
+		haya: { nombre: 'Haya', tono: MEDIAS.panelHaya || [226, 178, 128] },
+		nogal: { nombre: 'Nogal', tono: MEDIAS.panelNogal || [87, 60, 47] }
 	};
+	/* el marco forrado de vinilo conserva sus tonos */
 	var MARCOS = {
-		sapelly: { nombre: 'Sapelly', tono: MADERAS.sapelly.tono }, roble: { nombre: 'Roble', tono: MADERAS.roble.tono },
-		haya: { nombre: 'Haya', tono: MADERAS.haya.tono }, nogal: { nombre: 'Nogal', tono: MADERAS.nogal.tono },
+		sapelly: { nombre: 'Sapelly', tono: [196, 120, 74] }, roble: { nombre: 'Roble', tono: [206, 152, 92] },
+		haya: { nombre: 'Haya', tono: [232, 184, 134] }, nogal: { nombre: 'Nogal', tono: [126, 83, 54] },
 		inox: { nombre: 'Gris inox', liso: 0xb9bcbf, metal: true }, antracita: { nombre: 'Gris antracita', liso: 0x383e42 },
 		blanco: { nombre: 'Blanco', liso: 0xf1f0ec }, negro: { nombre: 'Negro', liso: 0x18191a }
 	};
-	var DISENOS = { liso: 'Liso', moldura: 'Moldura perimetral', cuadros1: 'Un cuadro', cuadros2: 'Dos cuadros', cuadros4: 'Cuatro cuadros', rayas: 'Cuatro rayas', fresado: 'Fresado horizontal', verticales: 'Rayas verticales' };
+	/* diseños: los modelos de la página Paneles de cabma.es (el relieve lo hace puerta3d.js) */
+	var DISENOS = {
+		liso: 'Liso', rayas4: 'Cuatro rayas', verticales4: 'Cuatro rayas verticales', fresado2: 'Dos cuadros fresados',
+		fresado2arco: 'Dos cuadros fresados con arco', rebaje2: 'Dos cuadros', moldura2: 'Dos cuadros con moldura interior',
+		especial: 'Rayas en diagonal (modelo especial)', fresado: 'Fresado horizontal, como la iDOM'
+	};
+	/* enlaces guardados con los diseños de antes */
+	var DISENOS_VIEJOS = { moldura: 'fresado2', cuadros1: 'rebaje2', cuadros2: 'rebaje2', cuadros4: 'moldura2', rayas: 'rayas4', verticales: 'verticales4' };
 	var ACABADOS_METAL = { cromo: 'Cromado', laton: 'Dorado', negro: 'Negro' };
 	var PERFILES = { cromo: 'Cromado', dorado: 'Dorado', negro: 'Negro' };
 	var MEDIDAS = {
@@ -43,7 +53,7 @@
 	var estado = {
 		modelo: P3 && P3.MODELOS[q.m] ? q.m : 'thor-20-plus',
 		acabado: q.ac || 'serie',      // serie | madera:roble | ral:7016
-		diseno: q.di || 'serie', marco: q.ma || 'serie', perfil: q.pe || 'serie', herrajes: q.he || 'serie',
+		diseno: DISENOS_VIEJOS[q.di] || q.di || 'serie', marco: q.ma || 'serie', perfil: q.pe || 'serie', herrajes: q.he || 'serie',
 		interior: q.in || 'serie', lado: q.la || 'serie', medida: q.me || 'serie'
 	};
 
@@ -67,7 +77,7 @@
 	function ajustes() {
 		var m = P3.MODELOS[estado.modelo], a = {}, f = familia(estado.modelo);
 		var ac = estado.acabado.split(':');
-		if (ac[0] === 'madera') { a.tono = MADERAS[ac[1]].tono; a.acabado = null; if (m.tablero === 'chapa') a.tablero = 'liso'; }
+		if (ac[0] === 'madera') { a.tono = MADERAS[ac[1]].tono; a.especie = ac[1]; a.acabado = null; if (m.tablero === 'chapa') a.tablero = 'liso'; }
 		if (ac[0] === 'ral') {
 			a.acabado = 'lacado'; a.colorPanel = parseInt(colorRal[ac[1]].hex.slice(1), 16);
 			if (f === 'trastero') a.colorMarco = a.colorPanel;
@@ -136,6 +146,8 @@
 	} else {
 		renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 		renderer.outputColorSpace = THREE.SRGBColorSpace;
+		/* tono fotografico: sin el, los lacados claros se queman a blanco y no se ven los fresados ni las rayas */
+		renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 		renderer.shadowMap.enabled = true;
 		renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 		renderer.setClearColor(0xeee9e2, 1);
