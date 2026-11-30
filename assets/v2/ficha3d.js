@@ -1,7 +1,9 @@
 /* CABMA Asturias: despiece 3D de la puerta en la ficha de producto, guiado por el scroll.
    Requiere three.min.js, gsap.min.js, ScrollTrigger.min.js, tex.js y puerta3d.js.
    Las explicaciones son los <li class="l3d" data-k="..."> de la seccion .v2-3d (tambien sirven
-   como lista accesible y como version fija si el visitante prefiere menos movimiento). */
+   como lista accesible y como version fija si el visitante prefiere menos movimiento).
+   En Inicio la seccion trae un <template data-l3d="modelo" data-nombre="..."> por puerta y cambia
+   de puerta (piezas, explicaciones y nombre gigante) con el evento cabma:modelo del selector de arriba. */
 (function () {
 	'use strict';
 	var sec = document.querySelector('.v2-3d');
@@ -13,17 +15,34 @@
 	var titulo = sec.querySelector('.v2-3d-titulo');
 	var barra = sec.querySelector('.v2-3d-barra');
 	var gigante = sec.querySelector('.v2-3d-gigante');
+	var lista = sec.querySelector('.v2-3d-pasos');
 	var et = {};
-	Array.prototype.forEach.call(sec.querySelectorAll('.l3d'), function (li) {
-		et[li.getAttribute('data-k')] = { li: li, punto: li.querySelector('.l3d-punto'), caja: li.querySelector('.l3d-caja'), v: 0 };
-	});
+	function leerEtiquetas() {
+		et = {};
+		Array.prototype.forEach.call(sec.querySelectorAll('.l3d'), function (li) {
+			et[li.getAttribute('data-k')] = { li: li, punto: li.querySelector('.l3d-punto'), caja: li.querySelector('.l3d-caja'), v: 0 };
+		});
+	}
+	leerEtiquetas();
+	/* cambio de puerta sin 3D (version fija): solo se cambian las explicaciones y el nombre */
+	function cambiarTextos(m) {
+		var tpl = sec.querySelector('template[data-l3d="' + m + '"]');
+		if (!tpl || !lista) return false;
+		lista.innerHTML = tpl.innerHTML;
+		if (gigante) gigante.textContent = tpl.getAttribute('data-nombre') || '';
+		sec.setAttribute('data-modelo', m);
+		leerEtiquetas();
+		return true;
+	}
 	function estatico() { sec.classList.add('estatico'); }
 
-	if (!THREE || !P3) { estatico(); if (canvas) canvas.style.display = 'none'; return; }
+	var conPlantillas = !!sec.querySelector('template[data-l3d]');
+	function sinTresD() { if (conPlantillas) document.addEventListener('cabma:modelo', function (e) { cambiarTextos(e.detail); }); }
+	if (!THREE || !P3) { estatico(); if (canvas) canvas.style.display = 'none'; sinTresD(); return; }
 	var renderer;
 	try {
 		renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-	} catch (err) { estatico(); canvas.style.display = 'none'; return; }
+	} catch (err) { estatico(); canvas.style.display = 'none'; sinTresD(); return; }
 	renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -52,20 +71,29 @@
 		escena.add(new THREE.HemisphereLight(0xdde5ee, 0x0e1012, 0.55));
 		escena.add(new THREE.HemisphereLight(0xffffff, 0xe9e5df, 0.5));   // relleno claro para el fondo blanco
 
-		var puerta = P3.crearPuerta({ modelo: sec.getAttribute('data-modelo') || 'premium-5c', patillas: false });
-		var md = puerta.medidas, W = md.W, H = md.H, T = md.T;
-		puerta.grupo.position.y = -md.HT / 2;
-		escena.add(puerta.grupo);
-
 		var sombra = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity: 0.16 }));
-		sombra.rotation.x = -Math.PI / 2; sombra.position.y = -md.HT / 2 - 0.002; sombra.receiveShadow = true;
+		sombra.rotation.x = -Math.PI / 2; sombra.receiveShadow = true;
 		escena.add(sombra);
 
 		var camara = new THREE.PerspectiveCamera(28, 1, 0.05, 60);
-		var st = { az: 0, el: 0.04, dist: 7.0, tx: 0, ty: 0, tz: 0, bul: 0, marco: 0,
+		var ST0 = { az: 0, el: 0.04, dist: 7.0, tx: 0, ty: 0, tz: 0, bul: 0, marco: 0,
 			panelExt: 0, chapaExt: 0, ceramica: 0, manganeso: 0, cerradura: 0, chapaInt: 0, panelInt: 0, bombillo: 0 };
-		var DESP = {};
-		[['panelExt', 0.62], ['chapaExt', 0.4], ['ceramica', 0.24], ['manganeso', 0.14], ['cerradura', 0.06], ['chapaInt', -0.24], ['panelInt', -0.46]].forEach(function (d) { if (puerta.capas[d[0]]) DESP[d[0]] = d[1]; });
+		var st = {};
+		var puerta, md, W, H, T, DESP, capas, LADO, tl = null, disparador = null;
+		function ponerPuerta(m) {
+			if (puerta) escena.remove(puerta.grupo);
+			Object.keys(ST0).forEach(function (k) { st[k] = ST0[k]; });
+			puerta = P3.crearPuerta({ modelo: m || 'premium-5c', patillas: false });
+			md = puerta.medidas; W = md.W; H = md.H; T = md.T;
+			puerta.grupo.position.y = -md.HT / 2;
+			escena.add(puerta.grupo);
+			sombra.position.y = -md.HT / 2 - 0.002;
+			DESP = {};
+			[['panelExt', 0.62], ['chapaExt', 0.4], ['ceramica', 0.24], ['manganeso', 0.14], ['cerradura', 0.06], ['chapaInt', -0.24], ['panelInt', -0.46]].forEach(function (d) { if (puerta.capas[d[0]]) DESP[d[0]] = d[1]; });
+			capas = puerta.capas;
+			LADO = puerta.cfg.lado === 'izq' ? -1 : 1;
+		}
+		ponerPuerta(sec.getAttribute('data-modelo'));
 		var raton = { x: 0, y: 0, sx: 0, sy: 0 };
 		var factor = 1, bajar = 0;
 
@@ -91,7 +119,6 @@
 
 		/* anclas de cada explicacion, en coordenadas del mundo */
 		var v = new THREE.Vector3();
-		var capas = puerta.capas;
 		var anclas = {
 			puerta: function () { return capas.panelExt.localToWorld(v.set(W * 0.22, H * 0.28, 0.006)); },
 			bulones: function () { puerta.bulones[1].getWorldPosition(v); v.x += 0.03; return v; },
@@ -113,7 +140,6 @@
 		};
 
 		var objetivo = new THREE.Vector3();
-		var LADO = puerta.cfg.lado === 'izq' ? -1 : 1;
 		function aplicar() {
 			Object.keys(DESP).forEach(function (k) {
 				capas[k].position.z = capas[k].userData.z0 + st[k] * DESP[k];
@@ -166,6 +192,23 @@
 			}).observe(document.documentElement);
 		}
 
+		/* cambio de puerta desde el selector de Inicio: se rehace la puerta, las explicaciones y el recorrido */
+		if (conPlantillas) document.addEventListener('cabma:modelo', function (e) {
+			var m = e.detail;
+			if (!m || m === sec.getAttribute('data-modelo')) return;
+			if (!cambiarTextos(m)) return;
+			if (tl) { tl.progress(0); tl.kill(); tl = null; }
+			if (disparador) { disparador.kill(true); disparador = null; }
+			if (gsap) { gsap.set(titulo, { clearProps: 'all' }); gsap.set(gigante, { xPercent: 0 }); }
+			barra.style.transform = 'scaleX(0)';
+			ponerPuerta(m);
+			recorrido();
+			if (ST) ST.refresh();
+			pintar();
+		});
+
+		recorrido();
+		function recorrido() {
 		if (!animable) {
 			/* version fija: despiece completo en vista tres cuartos */
 			Object.keys(DESP).forEach(function (k) { st[k] = 1; });
@@ -175,7 +218,7 @@
 		}
 
 		/* linea de tiempo guiada por el scroll (13 unidades) */
-		var tl = gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' } });
+		tl = gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' } });
 		function mostrar(k, t0, t1) {
 			if (!et[k]) return;   // cada puerta trae solo las explicaciones de las piezas que tiene
 			tl.to(et[k], { v: 1, duration: 0.3, ease: 'power1.out' }, t0);
@@ -226,7 +269,7 @@
 		mostrar('final', 12.5);
 		tl.to({}, { duration: 0.2 }, 12.8);
 
-		ST.create({
+		disparador = ST.create({
 			trigger: sec,
 			start: 'top top',
 			end: function () { return '+=' + Math.round(window.innerHeight * 9.5); },
@@ -236,6 +279,8 @@
 			invalidateOnRefresh: true,
 			onUpdate: function (self) { barra.style.transform = 'scaleX(' + self.progress.toFixed(4) + ')'; }
 		});
+		}
+		if (!animable) return;
 
 		/* solo se pinta mientras la seccion esta a la vista */
 		var visible = false;
@@ -245,6 +290,6 @@
 			requestAnimationFrame(bucle);
 		})();
 		pintar();
-		if (depurar) window.__ficha = { tl: tl, st: st, pintar: pintar, puerta: puerta, camara: camara };
+		if (depurar) window.__ficha = { tl: function () { return tl; }, st: st, pintar: pintar, puerta: function () { return puerta; }, camara: camara };
 	}
 })();

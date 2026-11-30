@@ -38,6 +38,7 @@
 				nombreFicha.textContent = 'Ver la ficha de la ' + b.textContent;
 			}
 			ponerPuerta(m);
+			document.dispatchEvent(new CustomEvent('cabma:modelo', { detail: m }));   // el despiece de abajo cambia a la misma puerta
 		});
 	});
 
