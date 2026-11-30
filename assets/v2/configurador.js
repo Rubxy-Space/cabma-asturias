@@ -69,7 +69,9 @@
 		if (f !== 'thor' && estado.perfil !== 'serie') estado.perfil = 'serie';
 		if (estado.perfil !== 'serie' && !PERFILES[estado.perfil]) estado.perfil = 'serie';
 		if (estado.herrajes !== 'serie' && !ACABADOS_METAL[estado.herrajes]) estado.herrajes = 'serie';
-		if (['serie', 'igual'].indexOf(estado.interior) < 0 || f === 'trastero') estado.interior = 'serie';
+		var it = estado.interior.split(':');
+		var intOk = ['serie', 'igual'].indexOf(estado.interior) >= 0 || (it[0] === 'madera' && MADERAS[it[1]]) || (it[0] === 'ral' && colorRal[it[1]]);
+		if (!intOk || f === 'trastero') estado.interior = 'serie';
 		if (['serie', 'izq', 'der'].indexOf(estado.lado) < 0) estado.lado = 'serie';
 		if (estado.medida !== 'serie' && estado.medida !== 'especial' && MEDIDAS[f].indexOf(estado.medida) < 0) estado.medida = 'serie';
 	}
@@ -99,6 +101,9 @@
 			if (m.manilla) a.manilla = Object.assign({}, m.manilla, { acabado: estado.herrajes });
 		}
 		if (estado.interior === 'igual') a.panelInt = 'igual';
+		var it = estado.interior.split(':');
+		if (it[0] === 'madera') a.acabadoInt = { especie: it[1], tono: MADERAS[it[1]].tono };
+		if (it[0] === 'ral') a.acabadoInt = { color: parseInt(colorRal[it[1]].hex.slice(1), 16) };
 		if (estado.lado !== 'serie') a.lado = estado.lado;
 		if (estado.medida !== 'serie' && estado.medida !== 'especial') {
 			var hw = estado.medida.split('x');
@@ -122,10 +127,14 @@
 		L.push(['Diseño', estado.diseno === 'serie' ? (m.tablero === 'moldura' ? 'Moldura perimetral (de serie)' : (m.fresado ? 'Fresado horizontal (de serie)' : 'Liso (de serie)')) : DISENOS[estado.diseno]]);
 		if (f === 'thor') {
 			L.push(['Marco', estado.marco === 'serie' ? 'De serie, como en la foto' : 'Vinilo ' + MARCOS[estado.marco].nombre.toLowerCase()]);
-			L.push(['Perfil', txtSerie(estado.perfil, PERFILES, (m.perfil && m.perfil.acabado === 'dorado' ? 'Dorado' : 'Cromado') + ' (de serie)')]);
+			L.push(['Perfil (por dentro)', txtSerie(estado.perfil, PERFILES, (m.perfil && m.perfil.acabado === 'dorado' ? 'Dorado' : 'Cromado') + ' (de serie)')]);
 		} else L.push(['Marco', f === 'premium' ? 'Acero galvanizado' : 'Del color de la puerta']);
 		L.push(['Herrajes', txtSerie(estado.herrajes, ACABADOS_METAL, (m.herraje === 'laton' ? 'Dorado' : 'Cromado') + ' (de serie)')]);
-		if (f !== 'trastero') L.push(['Panel interior', estado.interior === 'igual' ? 'Igual que el exterior' : 'Blanco (de serie)']);
+		if (f !== 'trastero') {
+			var it = estado.interior.split(':');
+			L.push(['Panel interior', estado.interior === 'igual' ? 'Igual que el exterior' : (it[0] === 'madera' ? 'Madera de ' + MADERAS[it[1]].nombre.toLowerCase()
+				: (it[0] === 'ral' ? 'Lacado RAL ' + it[1] + ' (' + colorRal[it[1]].nombre + ')' : 'Blanco (de serie)'))]);
+		}
 		var lado = estado.lado === 'serie' ? m.lado : estado.lado;
 		L.push(['Cerradura', lado === 'izq' ? 'A la izquierda, vista desde fuera' : 'A la derecha, vista desde fuera']);
 		var med = estado.medida === 'serie' ? Math.round(m.block[1] * 100) + ' x ' + Math.round(m.block[0] * 100) + ' cm' : (estado.medida === 'especial' ? 'A medida (la tomamos nosotros)' : estado.medida.replace('x', ' x ') + ' cm');

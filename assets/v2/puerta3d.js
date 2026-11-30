@@ -923,7 +923,7 @@
 		/* tablero exterior */
 		var eT = 0.007;
 		var tab = grupo();
-		var pa = cfg.perfil ? cfg.perfil.ancho : 0, pw = VIS_W - 2 * pa, ph = VIS_H - 2 * pa;
+		var pw = VIS_W, ph = VIS_H;   // por fuera no hay perfil: el tablero ocupa todo el hueco (el perfil va por dentro)
 		var fx = function (f) { return -VIS_W / 2 + f * VIS_W; };   // fraccion del ancho visto -> x local
 		if (cfg.tablero === 'moldura') {
 			/* Premium: campo de roble con canto de roble alrededor */
@@ -953,23 +953,8 @@
 		tab.position.set(0, Y(0.006 + VIS_H / 2), 0);
 		capa('panelExt', tab, T / 2 - eT / 2);
 
-		/* perfil de aluminio con burlete alrededor de la hoja (Thor) */
+		/* el perfil de aluminio (Thor) no se ve por fuera: va por la cara de dentro, alrededor del panel interior (mas abajo) */
 		var perfil = null;
-		if (cfg.perfil) {
-			perfil = grupo();
-			var a = cfg.perfil.ancho, alto = VIS_H;
-			[-1, 1].forEach(function (s) {
-				var v = new THREE.Mesh(new THREE.ExtrudeGeometry(rect(a, alto), { depth: 0.004, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0012, bevelSegments: 2 }), perfilMat);
-				v.position.set(s * (VIS_W / 2 - a / 2) - a / 2, Y(0.006), 0); v.castShadow = true; perfil.add(v);
-				var r2 = caja(0.009, alto, 0.018, perfilMat); r2.position.set(s * (VIS_W / 2 + 0.004), Y(0.006) + alto / 2, -0.008); perfil.add(r2);
-			});
-			var hs = new THREE.Mesh(new THREE.ExtrudeGeometry(rect(VIS_W, a), { depth: 0.004, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0012, bevelSegments: 2 }), perfilMat);
-			hs.position.set(-VIS_W / 2, Y(0.006 + VIS_H - a), 0); hs.castShadow = true; perfil.add(hs);
-			var hi = new THREE.Mesh(new THREE.ExtrudeGeometry(rect(VIS_W, a), { depth: 0.004, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0012, bevelSegments: 2 }), perfilMat);
-			hi.position.set(-VIS_W / 2, Y(0.006), 0); perfil.add(hi);
-			perfil.position.z = T / 2 - 0.003;
-			cuerpo.add(perfil);
-		}
 
 		/* bandeja de chapa galvanizada (frente + cantos) */
 		var band = grupo(), fondoB = T - eT - 0.008;
@@ -1083,7 +1068,27 @@
 			cuerpo.add(corte); corte.visible = false;
 		}
 		var pint = grupo();
-		pint.add(caja(W - 0.03, H - 0.03, 0.007, cfg.panelInt === 'chapa' || cfg.panelInt === 'igual' ? maderaHoja : M.lacado));
+		/* acabado del panel interior: blanco de serie, igual que el exterior, o su propia madera o color RAL (configurador) */
+		var matInt = cfg.panelInt === 'chapa' || cfg.panelInt === 'igual' ? maderaHoja : M.lacado;
+		if (cfg.acabadoInt) {
+			var imgInt = cfg.acabadoInt.especie && imagenes[FOTOS_MADERA[cfg.acabadoInt.especie]];
+			if (imgInt) matInt = new THREE.MeshPhysicalMaterial({ map: texPanel(imgInt), roughness: 0.62, clearcoat: 0.28, clearcoatRoughness: 0.34, envMapIntensity: 0.55 });
+			else if (cfg.acabadoInt.especie) matInt = madera(cfg.acabadoInt.tono);
+			else if (cfg.acabadoInt.color !== undefined) matInt = new THREE.MeshPhysicalMaterial({ color: cfg.acabadoInt.color, roughness: 0.3, clearcoat: 0.45, clearcoatRoughness: 0.25, envMapIntensity: 0.7 });
+		}
+		var wI = W - 0.03, hI = H - 0.03;
+		if (cfg.perfil) {
+			/* perfil de aluminio por dentro: enmarca el panel interior y sobresale 2 mm */
+			var a = cfg.perfil.ancho;
+			perfil = grupo();
+			[-1, 1].forEach(function (s) {
+				var pv = cajaR(a, hI, 0.009, 0.0012, perfilMat); pv.position.set(s * (wI / 2 - a / 2), 0, -0.001); perfil.add(pv);
+				var ph2 = cajaR(wI - 2 * a, a, 0.009, 0.0012, perfilMat); ph2.position.set(0, s * (hI / 2 - a / 2), -0.001); perfil.add(ph2);
+			});
+			pint.add(perfil);
+			wI -= 2 * a; hI -= 2 * a;
+		}
+		pint.add(caja(wI, hI, 0.007, matInt));
 		if (cfg.rejillas) { var rjI = rejillas(cfg.rejillas, W - 0.03, H - 0.03, -0.0039); pint.add(rjI); }
 		capa('panelInt', pint, -T / 2 + 0.0035);
 
