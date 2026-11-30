@@ -147,9 +147,20 @@
 		});
 	}
 
-	/* ---------- formulario de contacto: prepara un correo con los datos */
+	/* ---------- correo en los textos legales: no esta escrito en la pagina (contra los robots que buscan correos);
+	   se monta al cargar a partir de data-correo (base64). Sin JavaScript se queda el enlace al formulario */
+	document.querySelectorAll('.correo-oculto[data-correo]').forEach(function (s) {
+		try {
+			var c = atob(s.getAttribute('data-correo')), a = document.createElement('a');
+			a.href = 'mailto:' + c; a.textContent = c;
+			s.textContent = ''; s.appendChild(a);
+		} catch (err) { /* se queda el enlace al formulario */ }
+	});
+
+	/* ---------- formulario de contacto: la consulta se manda desde la web (enviar.php en el hosting) */
 	document.querySelectorAll('.formulario-contacto').forEach(function (form) {
 		var aviso = form.querySelector('.form-aviso');
+		if (form.elements.t) form.elements.t.value = String(Date.now());   // hora de carga: enviar.php descarta los envios de menos de 3 s (robots)
 		form.addEventListener('submit', function (e) {
 			e.preventDefault();
 			var errores = [];
@@ -166,16 +177,13 @@
 				return;
 			}
 			var d = function (n) { var c = form.elements[n]; return c ? c.value.trim() : ''; };
-			var destino = form.getAttribute('data-email');
-			var porCorreo = function (previo) {
-				var cuerpo = 'Nombre: ' + d('nombre') + '\nCorreo: ' + d('email') + '\nTeléfono: ' + (d('telefono') || '-') + '\n\n' + d('consulta');
-				window.location.href = 'mailto:' + destino + '?subject=' + encodeURIComponent('[Web] ' + d('asunto')) + '&body=' + encodeURIComponent(cuerpo);
-				aviso.className = 'form-aviso ok';
-				aviso.textContent = (previo || '') + 'Se ha abierto tu programa de correo con la consulta preparada. Si no se abre, escríbenos a ' + destino + '.';
+			/* si no se puede enviar, se ofrece el telefono (la web no enseña el correo) */
+			var fallo = function () {
+				aviso.className = 'form-aviso error';
+				aviso.innerHTML = 'No se ha podido enviar la consulta. Inténtalo de nuevo en un rato o llámanos al <a href="tel:+34985053052">985 053 052</a>.';
 			};
-			/* con un servicio de formularios configurado (data-envio) la consulta se manda desde la web */
 			var envio = form.getAttribute('data-envio');
-			if (!envio || !window.fetch || !window.FormData) { porCorreo(); return; }
+			if (!envio || !window.fetch || !window.FormData) { fallo(); return; }
 			var gracias = function () {
 				form.reset();
 				aviso.className = 'form-aviso ok';
@@ -190,8 +198,9 @@
 			aviso.className = 'form-aviso';
 			aviso.textContent = 'Enviando…';
 			fetch(envio, { method: 'POST', body: datos, headers: { Accept: 'application/json' } })
-				.then(function (r) { if (!r.ok) throw new Error(r.status); gracias(); })
-				.catch(function () { porCorreo('No se ha podido enviar desde la web. '); })
+				.then(function (r) { return r.json().then(function (j) { if (!r.ok || !j || !j.ok) throw new Error(r.status); }); })
+				.then(gracias)
+				.catch(fallo)
 				.then(function () { if (boton) boton.disabled = false; });
 		});
 	});
