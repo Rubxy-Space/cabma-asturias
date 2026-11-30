@@ -1001,3 +1001,15 @@ html.con-intro .intro { display: block; }
 }
 @media (max-width: 480px) { .zonas-lista { grid-template-columns: 1fr; } .zonas-tarjetas { gap: 10px; } .zonas-tarjeta { padding: 14px 14px 16px; } }
 @media (prefers-reduced-motion: reduce) { .zm-onda { animation: none; } }
+
+/* exposicion de la sede (Ubicacion y Contacto) */
+.v2-expo { display: grid; grid-template-columns: 1.5fr 1fr; gap: 0; margin: 22px 0 0; border-radius: 24px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(21,23,26,.05); }
+.v2-expo img { display: block; width: 100%; height: 100%; object-fit: cover; aspect-ratio: 3 / 2; }
+.v2-expo figcaption { padding: 32px; align-self: center; }
+.v2-expo h2 { font-size: clamp(26px, 2.8vw, 36px); margin-bottom: 10px; }
+.v2-expo-mini { margin: 18px 0; border-radius: 16px; overflow: hidden; }
+.v2-expo-mini img { display: block; width: 100%; height: auto; }
+@media (max-width: 860px) {
+	.v2-expo { grid-template-columns: 1fr; }
+	.v2-expo figcaption { padding: 22px; }
+}
