@@ -1013,3 +1013,6 @@ html.con-intro .intro { display: block; }
 	.v2-expo { grid-template-columns: 1fr; }
 	.v2-expo figcaption { padding: 22px; }
 }
+
+/* zonas que no atendemos (las cubren los corners oficiales de CABMA): en gris, sin efecto */
+.zm-fuera path, .zm-fuera:hover path { fill: #ece8e2; cursor: default; }
