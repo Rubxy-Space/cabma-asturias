@@ -152,9 +152,12 @@
 			img.src = src;
 		});
 	}
+	/* bandera de Asturias (oficial, dominio publico) para la etiqueta ASTURIAS de la placa: en data URI, como las texturas */
+	var BANDERA_ASTURIAS = 'data:image/png;base64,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';
 	function precargar() {
 		var T = window.CABMA_TEX || {};
 		var lista = [];
+		if (!imagenes.bandera) lista.push(cargar('bandera', BANDERA_ASTURIAS));
 		['robleColor', 'robleNormal', 'robleRugosidad', 'logo', 'yesoColor', 'yesoNormal', 'marmolColor', 'marmolNormal', 'marmolRugosidad', 'roble',
 			'panelRoble', 'panelSapelly', 'panelNogal', 'panelHaya'].forEach(function (k) { if (T[k] && !imagenes[k]) lista.push(cargar(k, T[k])); });
 		if (document.fonts && document.fonts.load) lista.push(document.fonts.load('800 80px "Archivo"').catch(function () {}));
@@ -321,9 +324,14 @@
 			var tam = Math.round(bh * 0.74);
 			g.font = '800 ' + tam + 'px "Archivo", "Source Sans 3", "Source Sans Pro", Arial, sans-serif';
 			if ('letterSpacing' in g) g.letterSpacing = Math.round(tam * 0.16) + 'px';
+			/* bandera de Asturias delante de la palabra, como en el logo de la web */
+			var band = imagenes.bandera, bandH = band ? Math.round(bh * 0.6) : 0, bandW = band ? Math.round(bandH * 1.5) : 0, sep = band ? Math.round(bh * 0.24) : 0;
 			var ancho = g.measureText('ASTURIAS').width;
-			if (ancho > bw * 0.92) { tam = Math.floor(tam * bw * 0.92 / ancho); g.font = '800 ' + tam + 'px "Archivo", "Source Sans 3", Arial, sans-serif'; if ('letterSpacing' in g) g.letterSpacing = Math.round(tam * 0.16) + 'px'; }
-			g.fillText('ASTURIAS', w / 2 + Math.round(tam * 0.08), by + bh / 2 + Math.round(tam * 0.04));
+			if (ancho + bandW + sep > bw * 0.92) { tam = Math.floor(tam * (bw * 0.92 - bandW - sep) / ancho); g.font = '800 ' + tam + 'px "Archivo", "Source Sans 3", Arial, sans-serif'; if ('letterSpacing' in g) g.letterSpacing = Math.round(tam * 0.16) + 'px'; ancho = g.measureText('ASTURIAS').width; }
+			var x0 = (w - (bandW + sep + ancho)) / 2;
+			if (band) g.drawImage(band, Math.round(x0), Math.round(by + (bh - bandH) / 2), bandW, bandH);
+			g.textAlign = 'left';
+			g.fillText('ASTURIAS', x0 + bandW + sep + Math.round(tam * 0.08), by + bh / 2 + Math.round(tam * 0.04));
 			g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
 		});
 		return texLienzo(c);
