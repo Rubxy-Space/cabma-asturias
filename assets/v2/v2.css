@@ -1016,3 +1016,13 @@ html.con-intro .intro { display: block; }
 
 /* zonas que no atendemos (las cubren los corners oficiales de CABMA): en gris, sin efecto */
 .zm-fuera path, .zm-fuera:hover path { fill: #ece8e2; cursor: default; }
+
+/* bandera de Asturias dentro de la etiqueta «ASTURIAS» del logo (cabecera, pie y carga de la portada) */
+.v2-logo .logo-region, .v2-pie-marca .logo-region, .intro-carga .logo-region { display: inline-flex; align-items: center; gap: 6px; }
+.v2-logo .logo-region .logo-bandera, .v2-pie-marca .logo-region .logo-bandera, .intro-carga .logo-region .logo-bandera { display: block; width: 21px; height: 14px; object-fit: cover; border-radius: 1px; flex: none; }
+@media (max-width: 760px) { .v2-logo .logo-region .logo-bandera { width: 18px; height: 12px; } .v2-logo .logo-region { gap: 5px; } }
+
+/* enlace al portfolio de quien hizo la web, al final del pie (PORTFOLIO en build.py) */
+.v2-pie-autor { margin: 18px 0 0; text-align: center; font-size: 13px; opacity: .6; }
+.v2-pie-autor a { color: inherit; text-decoration: none; border-bottom: 1px solid currentColor; }
+.v2-pie-autor a:hover { opacity: 1; color: #fff; }
