@@ -1023,6 +1023,6 @@ html.con-intro .intro { display: block; }
 @media (max-width: 760px) { .v2-logo .logo-region .logo-bandera { width: 18px; height: 12px; } .v2-logo .logo-region { gap: 5px; } }
 
 /* enlace al portfolio de quien hizo la web, al final del pie (PORTFOLIO en build.py) */
-.v2-pie-autor { margin: 18px 0 0; text-align: center; font-size: 13px; opacity: .6; }
-.v2-pie-autor a { color: inherit; text-decoration: none; border-bottom: 1px solid currentColor; }
-.v2-pie-autor a:hover { opacity: 1; color: #fff; }
+.v2-pie-autor { margin: 14px 0 0; text-align: center; font-size: 13px; line-height: 1.4; }
+.v2-pie-autor a { color: inherit; opacity: .6; text-decoration: none; padding: 8px 4px; display: inline-block; background: linear-gradient(currentColor, currentColor) 4px calc(100% - 8px) / 0 1px no-repeat; transition: opacity .2s, background-size .25s; }
+.v2-pie-autor a:hover, .v2-pie-autor a:focus-visible { opacity: 1; background-size: calc(100% - 8px) 1px; }
