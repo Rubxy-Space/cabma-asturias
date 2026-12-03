@@ -1,5 +1,6 @@
 # CABMA Asturias: pagina de error, compresion y cache del navegador
 ErrorDocument 404 /404.html
+DirectoryIndex index.php index.html
 <IfModule mod_deflate.c>
 AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json image/svg+xml application/xml text/plain
 </IfModule>
