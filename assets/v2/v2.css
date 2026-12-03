@@ -341,7 +341,8 @@ html.con-intro .intro { display: block; }
 .v2-posts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin: 0; padding: 0; list-style: none; }
 .v2-post { display: flex; flex-direction: column; height: 100%; border-radius: 20px; background: #fff; overflow: hidden; text-decoration: none; color: var(--texto) !important; box-shadow: 0 0 0 1px rgba(21,23,26,.05); transition: box-shadow .3s, transform .3s; }
 .v2-post:hover { transform: translateY(-3px); box-shadow: 0 22px 50px rgba(21,23,26,.12); }
-.v2-post-img { display: block; aspect-ratio: 16 / 10; background: #e9e5df center / cover no-repeat; }
+.v2-post-img { display: block; aspect-ratio: 16 / 10; background: #e9e5df center / cover no-repeat; position: relative; overflow: hidden; }
+.v2-post-img img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .v2-post-txt { display: flex; flex-direction: column; gap: 10px; flex: 1; padding: 20px 22px 24px; }
 .v2-post-txt time { font: 600 13.5px/1 var(--f-tit); color: var(--gris); }
 .v2-post-txt strong, .v2-post-txt .v2-post-tit { margin: 0; font: 700 20px/1.2 var(--f-tit); color: var(--tinta); letter-spacing: -.015em; }
